@@ -1,7 +1,7 @@
 // Database access. Production uses Postgres (Neon) through DATABASE_URL, which Vercel adds
 // when a database is connected to the project. LOCAL_DB_DIR runs an embedded Postgres for
 // local testing. With neither set the site runs in catalogue-only mode (no cart, no accounts).
-import { showroomProducts, defaultProducts, defaultSettings, type Catalog, type Product, type Settings } from '@/app/catalog-data';
+import { showroomProducts, defaultSettings, type Catalog, type Product, type Settings } from '@/app/catalog-data';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Row = Record<string, any>;
@@ -40,15 +40,20 @@ async function connect(): Promise<Query | null> {
   } else return null;
 
   for (const statement of schema) await query(statement);
-  // Seed the starter catalogue once. The marker keeps it from coming back if the owner deletes everything.
+  // Retire only the original demo rows. Keep renamed or replaced inventory and order snapshots.
   await query(`WITH marker AS (
-    INSERT INTO settings (key, value) VALUES ('seeded', 'true'::jsonb)
+    INSERT INTO settings (key, value) VALUES ('retired-demo-products-v1', 'true'::jsonb)
     ON CONFLICT (key) DO NOTHING RETURNING key
-  ) INSERT INTO products (id, name, category, type, description, tag, suits, sizes, ask, sort)
-    SELECT p.id, p.name, p.category, p.type, p.description, p.tag, p.suits, p.sizes, p.ask, p.sort
-    FROM jsonb_to_recordset($1::jsonb) AS p(id text, name text, category text, type text, description text, tag text, suits text, sizes text, ask text, sort int)
-    WHERE EXISTS (SELECT 1 FROM marker) ON CONFLICT (id) DO NOTHING`,
-    [JSON.stringify(defaultProducts.map((p, sort) => ({ ...p, sort })))]);
+  ) DELETE FROM products
+    WHERE EXISTS (SELECT 1 FROM marker)
+      AND (id, name) IN (
+        ('air-conditioners-1', 'Split air conditioner'), ('air-conditioners-2', 'Inverter air conditioner'),
+        ('refrigerators-1', 'Double-door refrigerator'), ('refrigerators-2', 'Family refrigerator'),
+        ('washing-machines-1', 'Front-load washing machine'), ('washing-machines-2', 'Top-load washing machine'),
+        ('air-coolers-1', 'Desert air cooler'), ('air-coolers-2', 'Personal air cooler'),
+        ('kitchen-appliances-1', 'Countertop microwave'), ('kitchen-appliances-2', 'Juicer & mixer'),
+        ('crockery-1', 'Everyday dinnerware'), ('crockery-2', 'Drinking glasses')
+      )`);
   // One atomic import for both existing stores and new installs. Owner edits and deletes win on restart.
   await query(`WITH marker AS (
     INSERT INTO settings (key, value) VALUES ('showroom-2026-12', 'true'::jsonb)
@@ -88,7 +93,7 @@ export async function getSettings(): Promise<Settings> {
 
 /** What the public site renders. Falls back to the built-in catalogue if the database is absent or unreachable. */
 export async function getCatalog(): Promise<Catalog> {
-  const fallback: Catalog = { shop: false, products: [...showroomProducts, ...defaultProducts], settings: defaultSettings };
+  const fallback: Catalog = { shop: false, products: showroomProducts, settings: defaultSettings };
   if (!dbConfigured()) return fallback;
   try {
     const rows = await q(`SELECT * FROM products WHERE active ORDER BY sort, created_at`);
