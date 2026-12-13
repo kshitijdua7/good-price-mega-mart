@@ -10,8 +10,8 @@ import {OrderBody} from './shop';
 
 type OwnerProduct=Product&{active:boolean};
 type Data={products:OwnerProduct[],orders:Order[],settings:Settings,customers:number};
-type Draft={id?:string,name:string,category:string,type:string,description:string,tag:string,suits:string,sizes:string,ask:string,brand:string,model:string,price:string,inStock:boolean,active:boolean,image?:string|null,preview?:string};
-const blank:Draft={name:'',category:categories[0].id,type:categories[0].type,description:'',tag:categories[0].tag,suits:'',sizes:'',ask:'',brand:'',model:'',price:'',inStock:true,active:true};
+type Draft={id?:string,name:string,category:string,type:string,description:string,tag:string,suits:string,sizes:string,ask:string,brand:string,model:string,mrp:string,price:string,inStock:boolean,active:boolean,image?:string|null,preview?:string};
+const blank:Draft={name:'',category:categories[0].id,type:categories[0].type,description:'',tag:categories[0].tag,suits:'',sizes:'',ask:'',brand:'',model:'',mrp:'',price:'',inStock:true,active:true};
 const days=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 const num=(s:string)=>s.trim()===''?null:Number(s);
 const catName=(id:string)=>categories.find(c=>c.id===id)?.name??id;
@@ -40,15 +40,16 @@ function ProductForm({draft,onClose,onSaved}:{draft:Draft,onClose:()=>void,onSav
  const set=(key:keyof Draft)=>(e:React.ChangeEvent<HTMLInputElement|HTMLTextAreaElement|HTMLSelectElement>)=>setD({...d,[key]:e.target.value});
  async function pick(e:React.ChangeEvent<HTMLInputElement>){const file=e.target.files?.[0];if(!file)return;try{const image=await shrink(file);setD(x=>({...x,image,preview:image}))}catch{setError('That photo could not be read. Try a JPEG or PNG.')}}
  async function save(e:React.FormEvent){e.preventDefault();setBusy(true);setError('');
-  const {preview:_preview,id,price,...rest}=d;
-  try{const {product}=await api<{product:OwnerProduct}>(id?'owner/products/'+id:'owner/products',id?'PUT':'POST',{...rest,price:num(price)});onSaved(product,!id)}
+  const {preview:_preview,id,price,mrp,...rest}=d;
+  try{const {product}=await api<{product:OwnerProduct}>(id?'owner/products/'+id:'owner/products',id?'PUT':'POST',{...rest,price:num(price),mrp:num(mrp)});onSaved(product,!id)}
   catch(err){setError((err as Error).message)}finally{setBusy(false)}}
  return <><div className="overlay" onClick={onClose}/><form className="compare-modal product-form" role="dialog" aria-modal="true" aria-label={d.id?'Edit product':'Add product'} onSubmit={save}>
   <div className="drawer-head"><div><div className="eyebrow">{d.id?'EDIT PRODUCT':'NEW PRODUCT'}</div><h2>{d.name||'Add a product'}</h2></div><button type="button" className="icon-button" aria-label="Close" onClick={onClose}><X size={19}/></button></div>
   <div className="field-grid">
    <label className="wide">Product name<input required maxLength={120} value={d.name} onChange={set('name')} placeholder="e.g. 1.5 Ton 5 Star Inverter Split AC"/></label>
    <label>Category<select value={d.category} onChange={e=>{const c=categories.find(x=>x.id===e.target.value)!;setD({...d,category:c.id,...(d.id?{}:{type:c.type,tag:c.tag})})}}>{categories.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
-   <label>Price in ₹<input inputMode="numeric" pattern="[0-9]*" value={d.price} onChange={set('price')} placeholder="Leave blank for “Enquire for price”"/><small>Customers can only order products that have a price.</small></label>
+   <label>MRP in ₹<input inputMode="numeric" pattern="[0-9]*" value={d.mrp} onChange={set('mrp')} placeholder="Optional"/></label>
+   <label>Good Price in ₹<input inputMode="numeric" pattern="[0-9]*" value={d.price} onChange={set('price')} placeholder="Leave blank for “Enquire for price”"/><small>Customers can only order products that have a price.</small></label>
    <label>Brand<input maxLength={60} value={d.brand} onChange={set('brand')}/></label>
    <label>Model<input maxLength={80} value={d.model} onChange={set('model')}/></label>
    <label className="wide">Description<textarea rows={3} maxLength={600} value={d.description} onChange={set('description')}/></label>
@@ -81,7 +82,7 @@ export function OwnerPage(){
  if(!data||!s)return <section className="section inner-page"><div className="skeleton account-skeleton"/></section>;
 
  const {products,orders}=data,newOrders=orders.filter(o=>o.status==='new').length,shown=orders.filter(o=>statusFilter==='all'||o.status===statusFilter);
- const toDraft=(p:OwnerProduct):Draft=>({id:p.id,name:p.name,category:p.category,type:p.type,description:p.description,tag:p.tag,suits:p.suits,sizes:p.sizes,ask:p.ask,brand:p.brand??'',model:p.model??'',price:p.price===null?'':String(p.price),inStock:p.inStock,active:p.active,preview:p.image});
+ const toDraft=(p:OwnerProduct):Draft=>({id:p.id,name:p.name,category:p.category,type:p.type,description:p.description,tag:p.tag,suits:p.suits,sizes:p.sizes,ask:p.ask,brand:p.brand??'',model:p.model??'',mrp:String(p.mrp??''),price:p.price===null?'':String(p.price),inStock:p.inStock,active:p.active,preview:p.image});
  const putProduct=async(p:OwnerProduct,change:Partial<OwnerProduct>)=>{try{const {image:_image,id,...rest}={...p,...change};const {product}=await api<{product:OwnerProduct}>('owner/products/'+id,'PUT',rest);setData(d=>d&&{...d,products:d.products.map(x=>x.id===id?product:x)});router.refresh();return true}catch(e){fail(e);return false}};
  const savePrice=async(p:OwnerProduct)=>{const raw=prices[p.id];if(raw===undefined)return;if(await putProduct(p,{price:num(raw)})){setPrices(({[p.id]:_done,...rest})=>rest);say('Price updated')}};
  const remove=async(p:OwnerProduct)=>{if(!confirm('Delete “'+p.name+'” from the website? This cannot be undone.'))return;try{await api('owner/products/'+p.id,'DELETE');setData(d=>d&&{...d,products:d.products.filter(x=>x.id!==p.id)});say('Product deleted')}catch(e){fail(e)}};
@@ -102,9 +103,9 @@ export function OwnerPage(){
      <a className="chip-button" href={'tel:'+o.phone}><Phone size={15}/>Call</a><a className="chip-button" target="_blank" rel="noreferrer" href={'https://wa.me/'+o.phone.replace(/\D/g,'').replace(/^(\d{10})$/,'91$1')+'?text='+encodeURIComponent('नमस्ते '+o.name+' जी, गुड प्राइस मेगा मार्ट से आपके ऑर्डर '+o.code+' के संबंध में संपर्क कर रहे हैं। कृपया अपनी सुविधा के अनुसार जवाब दें।')}><MessageCircle size={15}/>WhatsApp</a></div></details>)}</div>
    :<div className="order-none"><p>{orders.length?'No orders with this status.':'No orders yet. They will appear here as soon as a customer places one.'}</p></div>}</>}
 
-  {tab==='products'&&<><div className="owner-toolbar"><p>Set a price to let customers order a product online. Products without a price show “Enquire for price”.</p><button className="btn" onClick={()=>setEditing(blank)}><Plus size={16}/>Add product</button></div>
+  {tab==='products'&&<><div className="owner-toolbar"><p>Enter Good Price below or use Edit to set MRP and model. Leave Good Price blank for WhatsApp enquiries.</p><button className="btn" onClick={()=>setEditing(blank)}><Plus size={16}/>Add product</button></div>
    <div className="product-table">{products.map(p=><div className={'product-row'+(p.active?'':' hidden-row')} key={p.id}><div className="cart-art"><Art p={p}/></div>
-    <div className="cart-name"><strong>{p.name}</strong><small>{catName(p.category)}{p.brand?' · '+p.brand:''}{p.model?' · '+p.model:''}</small><span className="row-flags">{!p.active&&<i><EyeOff size={11}/>Hidden</i>}{!p.inStock&&<i><PackageX size={11}/>Out of stock</i>}</span></div>
+    <div className="cart-name"><strong>{p.name}</strong><small>{catName(p.category)}{p.brand?' · '+p.brand:''}{p.model?' · '+p.model:''}{p.mrp?' · MRP '+rupees(p.mrp):''}</small><span className="row-flags">{!p.active&&<i><EyeOff size={11}/>Hidden</i>}{!p.inStock&&<i><PackageX size={11}/>Out of stock</i>}</span></div>
     <label className="price-cell">₹<input aria-label={'Price of '+p.name} inputMode="numeric" placeholder="No price" value={prices[p.id]??(p.price??'')} onChange={e=>setPrices({...prices,[p.id]:e.target.value.replace(/\D/g,'')})} onKeyDown={e=>{if(e.key==='Enter')savePrice(p)}}/>{prices[p.id]!==undefined&&<button className="chip-button on" onClick={()=>savePrice(p)}>Save</button>}</label>
     <label className="check"><input type="checkbox" checked={p.inStock} onChange={e=>putProduct(p,{inStock:e.target.checked})}/>In stock</label>
     <div className="row-actions"><button className="icon-button" aria-label={'Edit '+p.name} onClick={()=>setEditing(toDraft(p))}><Pencil size={16}/></button><button className="icon-button" aria-label={'Delete '+p.name} onClick={()=>remove(p)}><Trash2 size={16}/></button></div></div>)}

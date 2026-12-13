@@ -1,7 +1,8 @@
 'use client';
 // Pieces shared by the storefront, the cart/checkout/account pages and the owner dashboard.
 import {createContext,useContext} from 'react';
-import {ArrowUpRight} from 'lucide-react';
+import frames from './photo-frames.json';
+import {ArrowUpRight, Heater, Fan, CookingPot} from 'lucide-react';
 import type {Product,Settings,User} from './catalog-data';
 import {dict} from './i18n';
 
@@ -39,6 +40,26 @@ export async function api<T=Record<string,unknown>>(path:string,method='GET',bod
  return data as T;
 }
 
-export function Appliance({type='washer',className=''}:{type?:string,className?:string}) {const t=useContext(Ctx)?.t??((x:string)=>x);return <div className={'appliance '+type+' '+className} aria-label={'Illustration of '+type} role="img"><div className="appliance-top"><span>{t('GOOD LIVING')}</span><i/><b>◦ ◦ ◦</b></div><div className="appliance-body"><div className="appliance-door"><div className="drum"/></div><div className="handle"/><div className="seam"/><div className="vents"/><div className="plate p1"/><div className="plate p2"/><div className="plate p3"/></div><div className="feet"/></div>}
-export function Art({p}:{p:{image?:string,name:string,type:string}}){return p.image?<img className="product-photo" src={p.image} alt={p.name} loading="lazy"/>:<Appliance type={p.type}/>}
+export function Appliance({type='washer',className=''}:{type?:string,className?:string}) {const t=useContext(Ctx)?.t??((x:string)=>x);const Icon = type === 'chimney' ? Fan : type === 'heater' ? Heater : type === 'air-fryer' ? CookingPot : null;
+ if (Icon) return <Icon size="45%" strokeWidth={1.15} aria-label={type}/>;
+ return <div className={'appliance '+type+' '+className} aria-label={'Illustration of '+type} role="img"><div className="appliance-top"><span>{t('GOOD LIVING')}</span><i/><b>◦ ◦ ◦</b></div><div className="appliance-body"><div className="appliance-door"><div className="drum"/></div><div className="handle"/><div className="seam"/><div className="vents"/><div className="plate p1"/><div className="plate p2"/><div className="plate p3"/></div><div className="feet"/></div>}
+type PhotoFrame = { width:number; height:number; clip:string; label?:number[] };
+const photoFrames: Record<string, PhotoFrame> = frames;
+
+export function Art({p}:{p:Pick<Product,'image'|'name'|'type'>}) {
+ if (!p.image) return <Appliance type={p.type}/>;
+ const frame = photoFrames[p.image];
+ if (!frame) return <img className="product-photo" src={p.image} alt={p.name} loading="lazy"/>;
+
+ // Fit the original photo inside any card and clip the surrounding showroom shelves.
+ const {width,height,clip,label} = frame;
+ return <div className="product-photo showroom-frame">
+  <div style={{position:'relative',width:'min(100cqw, '+(100*width/height)+'cqh)',clipPath:'polygon('+clip+')'}}>
+   <img src={p.image} alt={p.name} loading="lazy" width={width} height={height}/>
+   {label && <span aria-hidden="true" className="paper-label" style={{
+    left:label[0]+'%',top:label[1]+'%',width:label[2]+'%',height:label[3]+'%'
+   }}/>}
+  </div>
+ </div>;
+}
 export function Btn({children,href,secondary=false}:{children:React.ReactNode,href:string,secondary?:boolean}) {return <a className={'btn '+(secondary?'secondary':'')} href={href}>{children}<ArrowUpRight size={17}/></a>}

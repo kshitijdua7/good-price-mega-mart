@@ -1,7 +1,7 @@
 // Database access. Production uses Postgres (Neon) through DATABASE_URL, which Vercel adds
 // when a database is connected to the project. LOCAL_DB_DIR runs an embedded Postgres for
 // local testing. With neither set the site runs in catalogue-only mode (no cart, no accounts).
-import { defaultProducts, defaultSettings, type Catalog, type Product, type Settings } from '@/app/catalog-data';
+import { showroomProducts, defaultProducts, defaultSettings, type Catalog, type Product, type Settings } from '@/app/catalog-data';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Row = Record<string, any>;
@@ -18,6 +18,8 @@ const schema = [
   `CREATE INDEX IF NOT EXISTS attempts_key ON attempts (key, at)`,
   `CREATE TABLE IF NOT EXISTS images (id TEXT PRIMARY KEY, mime TEXT NOT NULL, data TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS products (id TEXT PRIMARY KEY, name TEXT NOT NULL, category TEXT NOT NULL, type TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', tag TEXT NOT NULL DEFAULT '', suits TEXT NOT NULL DEFAULT '', sizes TEXT NOT NULL DEFAULT '', ask TEXT NOT NULL DEFAULT '', price INTEGER, in_stock BOOLEAN NOT NULL DEFAULT true, active BOOLEAN NOT NULL DEFAULT true, image_id TEXT, brand TEXT NOT NULL DEFAULT '', model TEXT NOT NULL DEFAULT '', sort INTEGER NOT NULL DEFAULT 0, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`,
+  `ALTER TABLE products ADD COLUMN IF NOT EXISTS mrp INTEGER`,
+  `ALTER TABLE products ADD COLUMN IF NOT EXISTS photo_path TEXT`,
   `CREATE TABLE IF NOT EXISTS orders (id SERIAL PRIMARY KEY, user_id TEXT, name TEXT NOT NULL, phone TEXT NOT NULL, address TEXT NOT NULL, city TEXT NOT NULL, state TEXT NOT NULL, pincode TEXT NOT NULL, zone TEXT NOT NULL, items JSONB NOT NULL, subtotal INTEGER NOT NULL, delivery_fee INTEGER, status TEXT NOT NULL DEFAULT 'new', note TEXT NOT NULL DEFAULT '', created_at TIMESTAMPTZ NOT NULL DEFAULT now())`,
   `ALTER TABLE orders ADD COLUMN IF NOT EXISTS request_key TEXT`,
   `ALTER TABLE orders ADD COLUMN IF NOT EXISTS request_hash TEXT`,
@@ -47,6 +49,16 @@ async function connect(): Promise<Query | null> {
     FROM jsonb_to_recordset($1::jsonb) AS p(id text, name text, category text, type text, description text, tag text, suits text, sizes text, ask text, sort int)
     WHERE EXISTS (SELECT 1 FROM marker) ON CONFLICT (id) DO NOTHING`,
     [JSON.stringify(defaultProducts.map((p, sort) => ({ ...p, sort })))]);
+  // One atomic import for both existing stores and new installs. Owner edits and deletes win on restart.
+  await query(`WITH marker AS (
+    INSERT INTO settings (key, value) VALUES ('showroom-2026-12', 'true'::jsonb)
+    ON CONFLICT (key) DO NOTHING RETURNING key
+  ) INSERT INTO products (id, name, category, type, tag, brand, model, price, mrp, photo_path, sort)
+    SELECT p.id, p.name, p.category, p.type, p.tag, p.brand, p.model, p.price, p.mrp, p.image, p.sort
+    FROM jsonb_to_recordset($1::jsonb) AS p(id text, name text, category text, type text, tag text,
+      brand text, model text, price int, mrp int, image text, sort int)
+    WHERE EXISTS (SELECT 1 FROM marker) ON CONFLICT (id) DO NOTHING`,
+    [JSON.stringify(showroomProducts.map((p, i) => ({ ...p, sort: i - showroomProducts.length })))]);
   return query;
 }
 
@@ -64,8 +76,8 @@ export async function q(text: string, params?: unknown[]) {
 
 export const toProduct = (r: Row): Product & { active: boolean } => ({
   id: r.id, name: r.name, category: r.category, type: r.type, description: r.description, tag: r.tag,
-  suits: r.suits, sizes: r.sizes, ask: r.ask, price: r.price ?? null, inStock: r.in_stock, active: r.active,
-  ...(r.image_id ? { image: '/api/image/' + r.image_id } : {}), ...(r.brand ? { brand: r.brand } : {}), ...(r.model ? { model: r.model } : {}),
+  suits: r.suits, sizes: r.sizes, ask: r.ask, price: r.price ?? null, mrp: r.mrp ?? null, inStock: r.in_stock, active: r.active,
+  ...(r.image_id ? { image: '/api/image/' + r.image_id } : r.photo_path ? { image: r.photo_path } : {}), ...(r.brand ? { brand: r.brand } : {}), ...(r.model ? { model: r.model } : {}),
 });
 
 export async function getSettings(): Promise<Settings> {
@@ -76,7 +88,7 @@ export async function getSettings(): Promise<Settings> {
 
 /** What the public site renders. Falls back to the built-in catalogue if the database is absent or unreachable. */
 export async function getCatalog(): Promise<Catalog> {
-  const fallback: Catalog = { shop: false, products: defaultProducts, settings: defaultSettings };
+  const fallback: Catalog = { shop: false, products: [...showroomProducts, ...defaultProducts], settings: defaultSettings };
   if (!dbConfigured()) return fallback;
   try {
     const rows = await q(`SELECT * FROM products WHERE active ORDER BY sort, created_at`);

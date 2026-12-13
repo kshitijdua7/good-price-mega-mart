@@ -116,12 +116,17 @@ function productFields(body: Row) {
   if (!categories.some(c => c.id === category)) throw new Fail(400, 'Choose a category.');
   const type = text(body.type, 'Illustration', 30);
   if (!illustrations.includes(type)) throw new Fail(400, 'Choose an illustration.');
+  const price = money(body.price, 'Good Price');
+  const mrp = money(body.mrp, 'MRP');
+  if (mrp !== null && (mrp === 0 || (price !== null && mrp < price))) {
+    throw new Fail(400, 'MRP must be positive and at least the Good Price.');
+  }
   return {
     name: text(body.name, 'Product name', 120), category, type,
     description: optional(body.description, 'Description', 600), tag: optional(body.tag, 'Room', 40),
     suits: optional(body.suits, 'Good for', 160), sizes: optional(body.sizes, 'Sizes', 160), ask: optional(body.ask, 'Compare in store', 200),
     brand: optional(body.brand, 'Brand', 60), model: optional(body.model, 'Model', 80),
-    price: money(body.price, 'Price'), inStock: body.inStock !== false, active: body.active !== false,
+    price, mrp, inStock: body.inStock !== false, active: body.active !== false,
   };
 }
 
@@ -259,8 +264,8 @@ async function handle(req: Request, path: string[]): Promise<Response> {
     const f = productFields(body);
     const imageId = body.image ? await saveImage(body.image) : null;
     const slug = f.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 50) || 'product';
-    const rows = await q(`INSERT INTO products (id, name, category, type, description, tag, suits, sizes, ask, brand, model, price, in_stock, active, image_id, sort) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,(SELECT coalesce(max(sort),0)+1 FROM products)) RETURNING *`,
-      [slug + '-' + id().slice(0, 5), f.name, f.category, f.type, f.description, f.tag, f.suits, f.sizes, f.ask, f.brand, f.model, f.price, f.inStock, f.active, imageId]);
+    const rows = await q(`INSERT INTO products (id, name, category, type, description, tag, suits, sizes, ask, brand, model, price, in_stock, active, image_id, mrp, sort) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,(SELECT coalesce(max(sort),0)+1 FROM products)) RETURNING *`,
+      [slug + '-' + id().slice(0, 5), f.name, f.category, f.type, f.description, f.tag, f.suits, f.sizes, f.ask, f.brand, f.model, f.price, f.inStock, f.active, imageId, f.mrp]);
     return json({ product: toProduct(rows[0]) });
   }
   if (path[0] === 'owner' && path[1] === 'products' && third && path.length === 3) {
@@ -275,8 +280,8 @@ async function handle(req: Request, path: string[]): Promise<Response> {
       const f = productFields(body);
       // image: a new data URL replaces the photo, null removes it, undefined keeps it.
       const imageId = body.image ? await saveImage(body.image) : body.image === null ? null : existing.image_id;
-      const rows = await q(`UPDATE products SET name=$2, category=$3, type=$4, description=$5, tag=$6, suits=$7, sizes=$8, ask=$9, brand=$10, model=$11, price=$12, in_stock=$13, active=$14, image_id=$15 WHERE id=$1 RETURNING *`,
-        [third, f.name, f.category, f.type, f.description, f.tag, f.suits, f.sizes, f.ask, f.brand, f.model, f.price, f.inStock, f.active, imageId]);
+      const rows = await q(`UPDATE products SET name=$2, category=$3, type=$4, description=$5, tag=$6, suits=$7, sizes=$8, ask=$9, brand=$10, model=$11, price=$12, in_stock=$13, active=$14, image_id=$15, mrp=$16, photo_path=CASE WHEN $17 THEN NULL ELSE photo_path END WHERE id=$1 RETURNING *`,
+        [third, f.name, f.category, f.type, f.description, f.tag, f.suits, f.sizes, f.ask, f.brand, f.model, f.price, f.inStock, f.active, imageId, f.mrp, body.image !== undefined]);
       if (existing.image_id && existing.image_id !== imageId) await q(`DELETE FROM images WHERE id = $1`, [existing.image_id]);
       return json({ product: toProduct(rows[0]) });
     }

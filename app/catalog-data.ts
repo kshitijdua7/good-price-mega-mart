@@ -1,12 +1,14 @@
 // Shared catalogue types and the built-in starter catalogue.
 // The starter products seed the database the first time it is connected; after that the
 // owner dashboard is the source of truth. With no database the site shows this list as-is.
+import showroomItems from './showroom-items.json';
 import type { Hours, Offer } from './showroom-config';
 
 export type Product = {
   id: string; name: string; category: string; type: string; description: string; tag: string;
   suits: string; sizes: string; ask: string;
   price: number | null; // whole rupees; null = "enquire for price", not orderable
+  mrp?: number | null;
   inStock: boolean;
   image?: string; brand?: string; model?: string;
 };
@@ -22,7 +24,7 @@ export type Order = {
   zone: Zone; items: OrderItem[]; subtotal: number; deliveryFee: number | null; status: string; note: string; createdAt: string;
 };
 
-export const categories = [
+const starterCategories = [
   { id: 'air-conditioners', name: 'Air conditioners', desc: 'Find your comfortable temperature.', type: 'ac', tag: 'Living room' },
   { id: 'refrigerators', name: 'Refrigerators', desc: 'A fresh start for your kitchen.', type: 'fridge', tag: 'Kitchen' },
   { id: 'washing-machines', name: 'Washing machines', desc: 'Make room for the things you love.', type: 'washer', tag: 'Utility room' },
@@ -30,8 +32,13 @@ export const categories = [
   { id: 'kitchen-appliances', name: 'Kitchen appliances', desc: 'Little helpers. Big possibilities.', type: 'microwave', tag: 'Kitchen' },
   { id: 'crockery', name: 'Crockery & glassware', desc: 'For everyday meals and special moments.', type: 'plates', tag: 'Dining room' },
 ];
+export const categories = [
+  ...starterCategories,
+  { id: 'chimneys', name: 'Kitchen chimneys', desc: 'Explore curved, flat and angled hoods.', type: 'chimney', tag: 'Kitchen' },
+  { id: 'heating', name: 'Water & room heaters', desc: 'Hot water and winter comfort.', type: 'heater', tag: 'Heating' },
+];
 // Code-drawn illustrations available when a product has no photo.
-export const illustrations = ['ac', 'fridge', 'washer', 'topwasher', 'cooler', 'microwave', 'mixer', 'plates', 'glasses'];
+export const illustrations = ['ac', 'fridge', 'washer', 'topwasher', 'cooler', 'microwave', 'mixer', 'plates', 'glasses', 'chimney', 'heater', 'air-fryer'];
 export const orderStatuses = ['new', 'confirmed', 'out for delivery', 'delivered', 'cancelled'];
 export const states = ['Punjab', 'Chandigarh', 'Haryana', 'Himachal Pradesh', 'Delhi', 'Jammu and Kashmir', 'Rajasthan', 'Uttar Pradesh', 'Uttarakhand', 'Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chhattisgarh', 'Goa', 'Gujarat', 'Jharkhand', 'Karnataka', 'Kerala', 'Ladakh', 'Madhya Pradesh', 'Maharashtra', 'Manipur', 'Meghalaya', 'Mizoram', 'Nagaland', 'Odisha', 'Sikkim', 'Tamil Nadu', 'Telangana', 'Tripura', 'West Bengal', 'Other'];
 
@@ -58,7 +65,15 @@ const second = ['Inverter air conditioner', 'Family refrigerator', 'Top-load was
 const secondType = ['ac', 'fridge', 'topwasher', 'cooler', 'mixer', 'glasses'];
 const secondTag = ['Bedroom', 'Kitchen', 'Utility room', 'Bedroom', 'Kitchen', 'Dining room'];
 
-export const defaultProducts: Product[] = categories.flatMap((c, i) => [
+export const defaultProducts: Product[] = starterCategories.flatMap((c, i) => [
   { id: c.id + '-1', name: first[i], category: c.id, type: c.type, description: firstDesc[i], tag: c.tag, suits: guide[i][0][0], sizes: guide[i][0][1], ask: guide[i][0][2], price: null, inStock: true },
   { id: c.id + '-2', name: second[i], category: c.id, type: secondType[i], description: 'Visit the showroom to compare available models, finishes and features in person.', tag: secondTag[i], suits: guide[i][1][0], sizes: guide[i][1][1], ask: guide[i][1][2], price: null, inStock: true },
 ]);
+
+export const showroomProducts: Product[] = showroomItems.map(item => ({
+  ...item,
+  type: item.category === 'chimneys' ? 'chimney' : item.category === 'heating' ? 'heater'
+    : item.name.includes('air fryer') ? 'air-fryer' : item.type,
+  tag: categories.find(c => c.id === item.category)!.tag,
+  description: '', suits: '', sizes: '', ask: '', inStock: true,
+}));
