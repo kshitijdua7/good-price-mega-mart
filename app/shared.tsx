@@ -43,8 +43,27 @@ export async function api<T=Record<string,unknown>>(path:string,method='GET',bod
 export function Appliance({type='washer',className=''}:{type?:string,className?:string}) {const t=useContext(Ctx)?.t??((x:string)=>x);const Icon = type === 'chimney' ? Fan : type === 'heater' ? Heater : type === 'air-fryer' ? CookingPot : null;
  if (Icon) return <Icon size="45%" strokeWidth={1.15} aria-label={type}/>;
  return <div className={'appliance '+type+' '+className} aria-label={'Illustration of '+type} role="img"><div className="appliance-top"><span>{t('GOOD LIVING')}</span><i/><b>◦ ◦ ◦</b></div><div className="appliance-body"><div className="appliance-door"><div className="drum"/></div><div className="handle"/><div className="seam"/><div className="vents"/><div className="plate p1"/><div className="plate p2"/><div className="plate p3"/></div><div className="feet"/></div>}
-type PhotoFrame = { width:number; height:number; clip:string; label?:number[] };
+type PhotoFrame = { width:number; height:number; clip?:string; corners?:number[]; aspect?:number; label?:number[]; extra?:number[][]; shade?:string };
 const photoFrames: Record<string, PhotoFrame> = frames;
+
+// Corners are percentages, clockwise from top left. Invert the mapping
+// from the unit square to the photographed face so its edges render level.
+function projection({corners, width, height, aspect=width/height}:PhotoFrame) {
+ if (!corners) return 'scale(1,'+(width/height/aspect)+')';
+ const [x,y,x1,y1,x2,y2,x3,y3] = corners.map((n,i)=>n/100*(i%2 ? height/width : 1));
+ const dx=x-x1+x2-x3, dy=y-y1+y2-y3;
+ const det=(x1-x2)*(y3-y2)-(x3-x2)*(y1-y2);
+ const g=(dx*(y3-y2)-dy*(x3-x2))/det, h=(dy*(x1-x2)-dx*(y1-y2))/det;
+ const a=x1*(1+g)-x, b=x3*(1+h)-x, d=y1*(1+g)-y, e=y3*(1+h)-y;
+ const divisor=a*e-b*d;
+ const matrix=[
+  e-y*h, (y*g-d)/aspect, 0, d*h-e*g,
+  x*h-b, (a-x*g)/aspect, 0, b*g-a*h,
+  0, 0, divisor, 0,
+  b*y-x*e, (x*d-a*y)/aspect, 0, divisor
+ ];
+ return 'matrix3d('+matrix.map(n=>+(n/divisor).toFixed(8)).join(',')+')';
+}
 
 export function Art({p}:{p:Pick<Product,'image'|'name'|'type'>}) {
  if (!p.image) return <Appliance type={p.type}/>;
@@ -52,13 +71,20 @@ export function Art({p}:{p:Pick<Product,'image'|'name'|'type'>}) {
  if (!frame) return <img className="product-photo" src={p.image} alt={p.name} loading="lazy"/>;
 
  // Fit the original photo inside any card and clip the surrounding showroom shelves.
- const {width,height,clip,label} = frame;
+ const {width,height,clip,label,aspect=width/height} = frame;
  return <div className="product-photo showroom-frame">
-  <div style={{position:'relative',width:'min(100cqw, '+(100*width/height)+'cqh)',clipPath:'polygon('+clip+')'}}>
-   <img src={p.image} alt={p.name} loading="lazy" width={width} height={height}/>
-   {label && <span aria-hidden="true" className="paper-label" style={{
-    left:label[0]+'%',top:label[1]+'%',width:label[2]+'%',height:label[3]+'%'
-   }}/>}
+  <div className="photo-window" style={{width:'min(100cqw, '+(100*aspect)+'cqh)',aspectRatio:aspect}}>
+   <div className="photo-plane" style={{
+    '--projection':projection(frame),
+    clipPath:clip ? 'polygon('+clip+')' : undefined
+   } as React.CSSProperties}>
+    <img src={p.image} alt={p.name} loading="lazy" width={width} height={height}/>
+    {label && [label,...(frame.extra || [])].map(([left,top,w,h],i)=>
+     <span key={i} aria-hidden="true" className="paper-label" style={{
+      left:left+'%',top:top+'%',width:w+'%',height:h+'%',background:frame.shade
+     }}/>
+    )}
+   </div>
   </div>
  </div>;
 }

@@ -80,14 +80,14 @@ main{animation:pageIn .55s cubic-bezier(.2,.7,.2,1) backwards}
 .bento :is(.cat-1,.cat-4,.cat-5):hover .appliance{transform:scale(.73) rotate(0deg)}
 }
 
-/* Product cards: shortlist heart, compare toggle, hover tilt, optional photo */
+/* Product cards: shortlist heart, compare toggle, optional photo */
 .product-card{position:relative}
-.product-media{position:relative;perspective:900px}
-.product-media .product-art{transform:rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .25s ease-out,box-shadow .3s;will-change:transform}
+.product-media{position:relative}
+.product-media .product-art{transition:box-shadow .3s}
 .product-card:hover .product-art{box-shadow:0 24px 50px -18px #000a}
 .day .product-card:hover .product-art{box-shadow:0 24px 50px -22px #35265855}
 .product-photo{width:76%;height:76%;object-fit:contain;filter:drop-shadow(0 22px 26px #0005);transition:transform .5s}
-.product-card:hover .product-photo{transform:scale(1.05)}
+.product-media .product-art .product-photo{width:78%;height:calc(100% - 124px);padding:0}
 .detail-art .product-photo{width:80%;height:80%}
 .heart{position:absolute;top:14px;right:14px;z-index:2;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--bg) 55%,transparent);backdrop-filter:blur(8px);border:1px solid var(--line);color:var(--text);transition:background .2s,color .2s,transform .2s}
 .heart:hover{transform:scale(1.08)}
@@ -408,6 +408,17 @@ main{animation:pageIn .55s cubic-bezier(.2,.7,.2,1) backwards}
 
 /* Fit each showroom photo to its own outline, including in compact cart thumbnails. */
 .showroom-frame { container-type: size; display: grid; place-items: center; }
+
+.showroom-frame .photo-window {
+ position:relative; overflow:hidden; container-type:inline-size;
+ border-radius:3%; isolation:isolate;
+}
+.photo-plane {
+ position:absolute; inset:0 0 auto; transform-origin:0 0;
+ /* Express the unit-square projection in pixels at any rendered width. */
+ --unit:tan(atan2(100cqw, 1px));
+ transform:scale(var(--unit)) var(--projection) scale(calc(1 / var(--unit)));
+}
 .showroom-frame img { display: block; height: auto; width: 100%; }
 .showroom-frame .paper-label { position: absolute; backdrop-filter: blur(9px); -webkit-backdrop-filter: blur(9px); }
 .catalog-mrp { display: block; font-size: 12px; line-height: 1.6; color: var(--muted); font-weight: 400; letter-spacing: normal; }

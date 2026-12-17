@@ -39,8 +39,6 @@ const services=[{icon:Truck,name:'Home delivery',text:'Ask about delivery to you
 
 function load(key:string,products:Product[]){try{const v=JSON.parse(localStorage.getItem(key)||'[]');return Array.isArray(v)?v.filter(id=>products.some(p=>p.id===id)):[]}catch{return []}}
 function store(key:string,value:string){try{localStorage.setItem(key,value)}catch{}}
-function tilt(e:React.PointerEvent<HTMLDivElement>){if(e.pointerType!=='mouse'||matchMedia('(prefers-reduced-motion: reduce)').matches)return;const el=e.currentTarget,r=el.getBoundingClientRect();el.style.setProperty('--ry',(((e.clientX-r.left)/r.width-.5)*9).toFixed(2)+'deg');el.style.setProperty('--rx',((.5-(e.clientY-r.top)/r.height)*9).toFixed(2)+'deg')}
-function untilt(e:React.PointerEvent<HTMLDivElement>){e.currentTarget.style.setProperty('--rx','0deg');e.currentTarget.style.setProperty('--ry','0deg')}
 function isOpenNow(hours:Hours|null){if(!hours)return null;const now=new Date(new Date().toLocaleString('en-US',{timeZone:'Asia/Kolkata'}));const mins=now.getHours()*60+now.getMinutes();const [oh,om]=hours.open.split(':').map(Number),[ch,cm]=hours.close.split(':').map(Number);return !hours.closedDays.includes(now.getDay())&&mins>=oh*60+om&&mins<ch*60+cm}
 
 function ProductPrice({p}:{p:Product}) {
@@ -56,7 +54,7 @@ function productEnquiry(p:Product) {
 }
 function ProductCard({p}:{p:Product}){
  const {t,saved,compare,toggleSave,toggleCompare,shop,cart,setQty,say}=useContext(Ctx);const canOrder=shop&&orderable(p);const isSaved=saved.includes(p.id),isCompared=compare.includes(p.id);
- return <div className="product-card"><div className="product-media" onPointerMove={tilt} onPointerLeave={untilt}>
+ return <div className="product-card"><div className="product-media">
   <Link className="product-art" href={'/product/'+p.id} tabIndex={-1} aria-hidden="true"><span className="art-tag">{t(p.tag)}</span><Art p={p}/><span className="circle-arrow"><ArrowUpRight size={20}/></span></Link>
   <button className={'heart'+(isSaved?' on':'')} aria-pressed={isSaved} aria-label={(isSaved?'Remove from shortlist: ':'Save to shortlist: ')+p.name} onClick={()=>toggleSave(p.id)}><Heart size={17}/></button>
   <button className={'compare-toggle'+(isCompared?' on':'')} aria-pressed={isCompared} aria-label={(isCompared?'Remove from comparison: ':'Add to comparison: ')+p.name} onClick={()=>toggleCompare(p.id)}>{isCompared?<Check size={13}/>:<Plus size={13}/>}{t('Compare')}</button>

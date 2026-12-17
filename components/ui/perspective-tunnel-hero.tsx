@@ -7,7 +7,7 @@ import {Ctx,Art} from '@/app/shared';
 import {categories,type Product} from '@/app/catalog-data';
 
 type Stage={width:number;height:number;mobile:boolean};
-type Card={product:Product;title:string;index:number;angle:number;rotation:number};
+type Card={product:Product;title:string;index:number;angle:number};
 const clamp=(n:number)=>Math.min(1,Math.max(0,n));
 
 /** Adapted from the supplied perspective-tunnel component: page scroll drives the
@@ -22,7 +22,7 @@ function TunnelCard({card,progress,pointer,stage,reduce,brand}:{card:Card;progre
   const radiusY=stage.height*(stage.mobile?.47:.4);
   const x=Math.cos(card.angle)*radiusX-pointer.x.get()*(stage.mobile?0:32);
   const y=Math.sin(card.angle)*radiusY-pointer.y.get()*(stage.mobile?0:25);
-  return `translate3d(calc(-50% + ${x}px),calc(-50% + ${y}px),${z}px) rotateZ(${card.rotation}deg)`;
+  return `translate3d(calc(-50% + ${x}px),calc(-50% + ${y}px),${z}px)`;
  });
  return <motion.div className={'tunnel-card tunnel-card-'+card.index} style={{transform,opacity:reduce?.7:opacity}}>
   <div className="tunnel-card-head"><span>0{card.index+1}</span><ArrowUpRight size={14}/></div>
@@ -53,10 +53,10 @@ export default function PerspectiveTunnelHero({children,utility,festive=false}:{
  const promptOpacity=useTransform(smooth,[0,.13],[1,0]);
  const ringScale=useTransform(smooth,[0,1],[.8,2.2]);
  const items=categories.map(c=>({c,p:products.find(p=>p.category===c.id)})).filter((v):v is {c:typeof categories[number];p:Product}=>!!v.p);
- const cards:Card[]=items.map(({c,p},i)=>({product:p,title:t(c.name),index:i,angle:(i*137.5+15)*Math.PI/180,rotation:(i%2?1:-1)*(5+(i%3)*3)}));
+ const cards:Card[]=items.map(({c,p},i)=>({product:p,title:t(c.name),index:i,angle:(i*137.5+15)*Math.PI/180}));
  // Two additional depths retain the supplied corridor's layered feel on desktop.
  if(!stage.mobile){for(const [j,type] of ['mixer','glasses'].entries()){
-  const p=products.find(p=>p.type===type);if(p)cards.push({product:p,title:t(type==='mixer'?'Kitchen appliances':'Crockery & glassware'),index:cards.length,angle:(j?245:65)*Math.PI/180,rotation:j?-9:7});
+  const p=products.find(p=>p.type===type);if(p)cards.push({product:p,title:t(type==='mixer'?'Kitchen appliances':'Crockery & glassware'),index:cards.length,angle:(j?245:65)*Math.PI/180});
  }}
  return <section ref={ref} className={'tunnel-section'+(reduce?' tunnel-reduced':'')} aria-label={t('Explore the Good Price showroom')}>
   <div className="tunnel-viewport" ref={viewport} onPointerMove={e=>{
